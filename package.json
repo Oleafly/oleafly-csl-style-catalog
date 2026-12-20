@@ -1,0 +1,22 @@
+{
+  "name": "oleafly-csl-style-catalog",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A catalog of every Citation Style Language style with its metadata and rendered sample citations",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@11.9.0",
+  "scripts": {
+    "fetch-styles": "node scripts/fetch.mjs",
+    "build": "node scripts/build.mjs",
+    "compare": "node scripts/compare.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "citeproc": "^2.5.0",
+    "fast-xml-parser": "^5.12.1"
+  }
+}

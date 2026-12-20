@@ -1,0 +1,69 @@
+name: Release
+
+on:
+  schedule:
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+    inputs:
+      styles-ref:
+        description: Commit or branch of citation-style-language/styles
+        default: master
+      draft:
+        description: Create the release as a draft
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FULL: oleafly-csl-style-catalog.json
+      SLIM: oleafly-csl-style-catalog.slim.json
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - name: Fetch the CSL styles and locales
+        run: node scripts/fetch.mjs --styles-ref "${{ inputs.styles-ref || 'master' }}"
+      - name: Build the catalog
+        run: node scripts/build.mjs
+      - name: Download the latest published catalog
+        run: |
+          mkdir -p previous
+          if gh release view --json tagName >/dev/null 2>&1; then
+            gh release download --pattern "$FULL" --dir previous
+          else
+            echo "No published release yet"
+          fi
+      - name: Compare with the latest published catalog
+        id: compare
+        run: node scripts/compare.mjs --before "previous/$FULL"
+      - name: Create the release
+        if: steps.compare.outputs.changed == 'true'
+        run: |
+          tag="v$(date -u +%Y.%m.%d)"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            tag="$tag.$(date -u +%H%M)"
+          fi
+          draft_flag=""
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.draft }}" = "true" ]; then
+            draft_flag="--draft"
+          fi
+          gh release create "$tag" $draft_flag \
+            --title "CSL style catalog $tag" \
+            --notes-file dist/release-notes.md \
+            "dist/$FULL" "dist/$SLIM" dist/build-report.json
